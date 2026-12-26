@@ -70,7 +70,20 @@ try {
             $sendJson(['ok' => true, 'report' => $manager->runLocalDiagnostics()]);
 
         case 'test_ftp':
-            $sendJson(['ok' => true, 'ftp' => $manager->testFtpConnection()]);
+            $overrides = [];
+            foreach (['ftp_host', 'ftp_port', 'ftp_protocol', 'ftp_username', 'ftp_password', 'ftp_target_dir'] as $field) {
+                if (array_key_exists($field, $_POST)) {
+                    $overrides[$field] = $_POST[$field];
+                }
+            }
+            if (array_key_exists('ftp_passive', $_POST)) {
+                $overrides['ftp_passive'] = ($_POST['ftp_passive'] ?? '1') === '1';
+            }
+            $sendJson(['ok' => true, 'ftp' => $manager->testFtpConnection($overrides)]);
+
+        case 'clear_deploy_config':
+            $result = $manager->clearDeployConfig();
+            $sendJson(['ok' => true, 'result' => $result]);
 
         case 'create_backup':
             $backup = $manager->createReleaseBackup('manual');

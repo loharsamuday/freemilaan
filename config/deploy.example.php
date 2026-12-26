@@ -24,10 +24,10 @@ return [
     // Optional local direct FTP/FTPS deployment credentials (for FTP Connection Test / Deploy Now).
     // For GitHub Actions, store these as GitHub Repository Secrets instead:
     // FTP_HOST, FTP_USERNAME, FTP_PASSWORD, FTP_TARGET_DIR
-    'ftp_host' => '',                 // e.g. ftpupload.net (check your InfinityFree control panel)
+    'ftp_host' => '',                 // Enter your hosting FTP hostname (e.g. ftp.example.com)
     'ftp_port' => 21,
     'ftp_protocol' => 'ftps',         // 'ftps' (recommended) or 'ftp'
-    'ftp_username' => '',             // e.g. if0_43782354
+    'ftp_username' => '',             // Enter your hosting FTP username
     'ftp_password' => '',             // Never commit!
     'ftp_target_dir' => '',           // e.g. /htdocs/ or /yourdomain.com/htdocs/ (verify in FTP client!)
     'ftp_passive' => true,

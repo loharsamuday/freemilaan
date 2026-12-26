@@ -24,9 +24,9 @@ $cmdBlock = static function (string $cmd): string {
                     <li>Open <strong>InfinityFree Client Area → Hosting Account → FTP Details</strong>.</li>
                     <li>Copy:
                         <ul>
-                            <li><strong>FTP Hostname</strong> (commonly <code>ftpupload.net</code>)</li>
-                            <li><strong>FTP Username</strong> (e.g. <code>if0_43782354</code>)</li>
-                            <li><strong>FTP Password</strong> (your vPanel account password)</li>
+                            <li><strong>FTP Hostname</strong> (from your hosting FTP details panel)</li>
+                            <li><strong>FTP Username</strong> (from your hosting FTP details panel)</li>
+                            <li><strong>FTP Password</strong> (your hosting/vPanel FTP password)</li>
                         </ul>
                     </li>
                     <li>Check the exact document root in File Manager:

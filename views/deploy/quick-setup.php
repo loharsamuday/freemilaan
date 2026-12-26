@@ -33,7 +33,7 @@ $gitIdentity = $depManager->getGitIdentity();
                         </label>
                         <label class="dep-field">
                             <strong>GitHub Repository URL</strong>
-                            <input type="text" name="github_repo_url" value="<?= e($depGit['remote_url'] ?: $depCfg['github_repo_url']) ?>" placeholder="https://github.com/username/freemilaan.git">
+                            <input type="text" name="github_repo_url" value="<?= e($depGit['remote_url'] ?: $depCfg['github_repo_url']) ?>" placeholder="https://github.com/username/repository.git">
                         </label>
                         <label class="dep-field">
                             <strong>Production Branch</strong>
@@ -75,23 +75,23 @@ $gitIdentity = $depManager->getGitIdentity();
             </div>
         </div>
 
-        <!-- Step 3: InfinityFree FTP Login & Live URL Config -->
+        <!-- Step 3: FTP Login & Live URL Config -->
         <div class="dbm-card" style="margin-top:1.25rem;margin-bottom:0;">
             <div class="dbm-card-header">
-                <h3>3. InfinityFree FTP Login &amp; Live Website Settings</h3>
-                <span class="dbm-badge <?= $depCfg['ftp_configured'] ? 'dbm-badge-success' : 'dbm-badge-warning' ?>"><?= $depCfg['ftp_configured'] ? 'Saved (' . e($depCfg['config_source']) . ')' : 'Not Configured' ?></span>
+                <h3>3. FTP Login &amp; Live Website Settings</h3>
+                <span class="dbm-badge <?= $depCfg['ftp_configured'] ? 'dbm-badge-success' : 'dbm-badge-warning' ?>" id="dep-ftp-status-badge"><?= $depCfg['ftp_configured'] ? 'Saved (' . e($depCfg['config_source']) . ')' : 'Not Configured' ?></span>
             </div>
             <div class="dbm-card-body">
                 <form id="dep-ftp-config-form" autocomplete="off">
                     <div class="dbm-grid-2" style="margin-bottom:0;">
                         <label class="dep-field">
                             <strong>FTP Hostname</strong>
-                            <input type="text" name="ftp_host" value="<?= e($depCfg['ftp_host']) ?>" placeholder="ftpupload.net">
+                            <input type="text" name="ftp_host" value="<?= e($depCfg['ftp_host']) ?>" placeholder="Enter FTP hostname (e.g. ftp.example.com)">
                         </label>
                         <label class="dep-field">
                             <strong>FTP Port &amp; Protocol</strong>
                             <div style="display:flex;gap:0.5rem;">
-                                <input type="text" name="ftp_port" value="<?= (int) $depCfg['ftp_port'] ?>" style="max-width:95px;">
+                                <input type="text" name="ftp_port" value="<?= ($depCfg['ftp_host'] !== '' || $depCfg['ftp_username'] !== '' || $depCfg['ftp_target_dir'] !== '') ? (int) $depCfg['ftp_port'] : '' ?>" placeholder="21" style="max-width:95px;">
                                 <select name="ftp_protocol" style="flex:1;">
                                     <option value="ftps" <?= $depCfg['ftp_protocol'] === 'ftps' ? 'selected' : '' ?>>FTPS (Recommended TLS)</option>
                                     <option value="ftp" <?= $depCfg['ftp_protocol'] === 'ftp' ? 'selected' : '' ?>>FTP (Plain fallback)</option>
@@ -100,11 +100,11 @@ $gitIdentity = $depManager->getGitIdentity();
                         </label>
                         <label class="dep-field">
                             <strong>FTP Username</strong>
-                            <input type="text" name="ftp_username" value="<?= e($depCfg['ftp_username']) ?>" placeholder="if0_43782354">
+                            <input type="text" name="ftp_username" value="<?= e($depCfg['ftp_username']) ?>" placeholder="Enter FTP username">
                         </label>
                         <label class="dep-field">
                             <strong>FTP Password</strong>
-                            <input type="password" name="ftp_password" autocomplete="new-password" placeholder="<?= $depCfg['ftp_password_configured'] ? 'Saved (leave blank to keep current)' : 'Enter InfinityFree FTP password' ?>">
+                            <input type="password" name="ftp_password" autocomplete="new-password" placeholder="<?= $depCfg['ftp_password_configured'] ? 'Saved (enter new password to replace)' : 'Enter FTP password' ?>">
                         </label>
                         <label class="dep-field">
                             <strong>Remote Directory (Document Root)</strong>
@@ -112,13 +112,14 @@ $gitIdentity = $depManager->getGitIdentity();
                         </label>
                         <label class="dep-field">
                             <strong>Live Website URL (for Verification)</strong>
-                            <input type="url" name="live_site_url" value="<?= e($depCfg['live_site_url']) ?>" placeholder="https://your-site.infinityfreeapp.com">
+                            <input type="url" name="live_site_url" value="<?= e($depCfg['live_site_url']) ?>" placeholder="https://your-domain.com">
                         </label>
                     </div>
-                    <label class="dbm-checkbox-row"><input type="checkbox" name="ftp_passive" value="1" <?= $depCfg['ftp_passive'] ? 'checked' : '' ?>> Use Passive Mode (recommended for InfinityFree)</label>
+                    <label class="dbm-checkbox-row"><input type="checkbox" name="ftp_passive" value="1" <?= $depCfg['ftp_passive'] ? 'checked' : '' ?>> Use Passive Mode (recommended)</label>
                     <div style="display:flex;flex-wrap:wrap;gap:0.6rem;margin-top:0.5rem;">
                         <button type="submit" class="dbm-btn dbm-btn-primary">Save FTP &amp; Site Settings</button>
                         <button type="button" class="dbm-btn dbm-btn-outline" data-dep-action="test-ftp">Test FTP Connection</button>
+                        <button type="button" class="dbm-btn dbm-btn-outline" data-dep-action="clear-ftp-config">Clear Saved Settings</button>
                         <a class="dbm-btn dbm-btn-outline" href="?page=deploy&amp;section=preview">Go to Preview &amp; Deploy →</a>
                     </div>
                 </form>

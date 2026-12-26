@@ -601,14 +601,61 @@ class DeploymentManager
         return ['ok' => true, 'conn' => $conn, 'protocol' => $protocolUsed];
     }
 
-    public function testFtpConnection(): array
+    public function testFtpConnection(array $overrides = []): array
     {
         $cfg = $this->loadRawDeployConfig();
+        if ($overrides) {
+            if (array_key_exists('ftp_host', $overrides)) {
+                $host = trim((string) $overrides['ftp_host']);
+                if ($host !== '' && preg_match('/\A[a-zA-Z0-9.-]{1,120}\z/', $host) !== 1) {
+                    return ['connected' => false, 'configured' => false, 'message' => 'Enter a valid FTP hostname (for example: ftp.example.com).'];
+                }
+                $cfg['ftp_host'] = $host;
+            }
+            if (array_key_exists('ftp_port', $overrides)) {
+                $port = (int) $overrides['ftp_port'];
+                $cfg['ftp_port'] = ($port >= 1 && $port <= 65535) ? $port : 21;
+            }
+            if (array_key_exists('ftp_protocol', $overrides)) {
+                $proto = strtolower(trim((string) $overrides['ftp_protocol']));
+                if (in_array($proto, ['ftps', 'ftp'], true)) {
+                    $cfg['ftp_protocol'] = $proto;
+                }
+            }
+            if (array_key_exists('ftp_username', $overrides)) {
+                $user = trim((string) $overrides['ftp_username']);
+                if ($user !== '' && preg_match('/[\x00-\x1f\x7f]/', $user) === 1) {
+                    return ['connected' => false, 'configured' => false, 'message' => 'FTP username contains invalid control characters.'];
+                }
+                $cfg['ftp_username'] = $user;
+            }
+            if (array_key_exists('ftp_password', $overrides)) {
+                $pass = (string) $overrides['ftp_password'];
+                if ($pass !== '') {
+                    $cfg['ftp_password'] = $pass;
+                }
+            }
+            if (array_key_exists('ftp_target_dir', $overrides)) {
+                $targetDir = trim((string) $overrides['ftp_target_dir']);
+                if ($targetDir !== '') {
+                    if (str_contains($targetDir, '..') || preg_match('/[\x00-\x1f\x7f]/', $targetDir) === 1) {
+                        return ['connected' => false, 'configured' => false, 'message' => 'Invalid FTP remote directory path.'];
+                    }
+                    $targetDir = '/' . trim(str_replace('\\', '/', $targetDir), '/') . '/';
+                    $cfg['ftp_target_dir'] = $targetDir === '//' ? '/' : $targetDir;
+                } else {
+                    $cfg['ftp_target_dir'] = '';
+                }
+            }
+            if (array_key_exists('ftp_passive', $overrides)) {
+                $cfg['ftp_passive'] = !empty($overrides['ftp_passive']);
+            }
+        }
         if ($cfg['ftp_host'] === '' || $cfg['ftp_username'] === '' || $cfg['ftp_password'] === '' || $cfg['ftp_target_dir'] === '') {
             return [
                 'connected' => false,
                 'configured' => false,
-                'message' => 'FTP is not configured yet. Create private deploy.local.php (or set FTP_* env vars) to test connectivity.',
+                'message' => 'Enter FTP hostname, username, password, and remote directory first (then save or test).',
             ];
         }
         $opened = $this->openFtpConnection($cfg);
@@ -768,7 +815,7 @@ class DeploymentManager
 
         $ftpHost = trim((string) ($input['ftp_host'] ?? $existing['ftp_host']));
         if ($ftpHost !== '' && preg_match('/\A[a-zA-Z0-9.-]{1,120}\z/', $ftpHost) !== 1) {
-            throw new DomainException('Enter a valid FTP hostname (for example: ftpupload.net).');
+            throw new DomainException('Enter a valid FTP hostname (for example: ftp.example.com).');
         }
 
         $ftpPort = (int) ($input['ftp_port'] ?? $existing['ftp_port']);
@@ -814,6 +861,47 @@ class DeploymentManager
             'ftp_passive' => !empty($input['ftp_passive']) || !array_key_exists('ftp_passive', $input),
         ];
 
+        $targetFile = $this->writeDeployConfigFile($configData);
+
+        return [
+            'saved' => true,
+            'config_source' => basename(dirname($targetFile)) . '/' . basename($targetFile),
+            'config' => $this->getPublicDeployConfig(),
+        ];
+    }
+
+    public function clearDeployConfig(): array
+    {
+        if (!$this->isLocalHostAllowed()) {
+            throw new DomainException('Clearing deployment credentials via the web UI is only permitted on local XAMPP.');
+        }
+
+        $existing = $this->loadRawDeployConfig();
+        $configData = [
+            'github_repo_url' => $existing['github_repo_url'],
+            'production_branch' => $existing['production_branch'] ?: 'main',
+            'live_site_url' => '',
+            'local_site_url' => $existing['local_site_url'] ?: 'http://localhost/shaadi',
+            'ftp_host' => '',
+            'ftp_port' => 21,
+            'ftp_protocol' => 'ftps',
+            'ftp_username' => '',
+            'ftp_password' => '',
+            'ftp_target_dir' => '',
+            'ftp_passive' => true,
+        ];
+
+        $targetFile = $this->writeDeployConfigFile($configData);
+
+        return [
+            'cleared' => true,
+            'config_source' => basename(dirname($targetFile)) . '/' . basename($targetFile),
+            'config' => $this->getPublicDeployConfig(),
+        ];
+    }
+
+    private function writeDeployConfigFile(array $configData): string
+    {
         $targetFile = $this->resolveWritableDeployConfigPath();
         $phpCode = "<?php\n"
             . "declare(strict_types=1);\n\n"
@@ -833,12 +921,7 @@ class DeploymentManager
             throw new DomainException('Could not finalize deployment configuration file.');
         }
         @chmod($targetFile, 0600);
-
-        return [
-            'saved' => true,
-            'config_source' => basename(dirname($targetFile)) . '/' . basename($targetFile),
-            'config' => $this->getPublicDeployConfig(),
-        ];
+        return $targetFile;
     }
 
     private function resolveWritableDeployConfigPath(): string

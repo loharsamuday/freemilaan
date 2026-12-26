@@ -60,13 +60,27 @@
         });
     });
 
-    // Test FTP connection
+    // Test FTP connection (uses live form values when on the FTP setup form)
     document.querySelectorAll('[data-dep-action="test-ftp"]').forEach((btn) => {
         btn.addEventListener('click', async () => {
             btn.disabled = true;
             const out = document.getElementById('dep-ftp-result');
             if (out) out.innerHTML = '<div class="dbm-alert dbm-alert-info">Testing FTP/FTPS connection…</div>';
-            const res = await callApi('test_ftp', { method: 'POST' });
+            const ftpForm = document.getElementById('dep-ftp-config-form');
+            let body = {};
+            if (ftpForm) {
+                const fd = new FormData(ftpForm);
+                body = {
+                    ftp_host: fd.get('ftp_host') ?? '',
+                    ftp_port: fd.get('ftp_port') ?? '',
+                    ftp_protocol: fd.get('ftp_protocol') ?? 'ftps',
+                    ftp_username: fd.get('ftp_username') ?? '',
+                    ftp_password: fd.get('ftp_password') ?? '',
+                    ftp_target_dir: fd.get('ftp_target_dir') ?? '',
+                    ftp_passive: ftpForm.querySelector('input[name="ftp_passive"]')?.checked ? '1' : '0',
+                };
+            }
+            const res = await callApi('test_ftp', { method: 'POST', body });
             btn.disabled = false;
             const ftp = res.ftp || {};
             if (out) {
@@ -79,6 +93,24 @@
             } else {
                 showAlert(ftp.connected ? 'success' : 'warning', ftp.message || res.error || 'Check FTP configuration.');
             }
+        });
+    });
+
+    // Clear saved FTP & live site settings
+    document.querySelectorAll('[data-dep-action="clear-ftp-config"]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            if (!window.confirm('Clear all saved FTP and live website settings so you can enter fresh values?')) {
+                return;
+            }
+            btn.disabled = true;
+            const res = await callApi('clear_deploy_config', { method: 'POST' });
+            btn.disabled = false;
+            if (!res.ok) {
+                showAlert('danger', res.error || 'Could not clear saved FTP settings.');
+                return;
+            }
+            showAlert('success', 'Saved FTP and live site settings cleared.');
+            setTimeout(() => window.location.reload(), 600);
         });
     });
 
@@ -247,7 +279,18 @@
             const res = await callApi('save_deploy_config', { method: 'POST', body: data });
             if (btn) btn.disabled = false;
             const pwInput = ftpCfgForm.querySelector('input[name="ftp_password"]');
-            if (pwInput) pwInput.value = '';
+            if (pwInput) {
+                pwInput.value = '';
+                pwInput.placeholder = res.result?.config?.ftp_password_configured
+                    ? 'Saved (enter new password to replace)'
+                    : 'Enter FTP password';
+            }
+            const statusBadge = document.getElementById('dep-ftp-status-badge');
+            if (statusBadge && res.result?.config) {
+                const configured = !!res.result.config.ftp_configured;
+                statusBadge.className = `dbm-badge ${configured ? 'dbm-badge-success' : 'dbm-badge-warning'}`;
+                statusBadge.textContent = configured ? `Saved (${res.result.config_source})` : 'Not Configured';
+            }
             if (!res.ok) {
                 showAlert('danger', res.error || 'Could not save FTP settings.');
                 return;

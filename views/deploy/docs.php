@@ -26,7 +26,7 @@ $cmdBlock = static function (string $cmd): string {
             <table class="dbm-table">
                 <thead><tr><th>Issue</th><th>Cause &amp; Fix (English / Hindi)</th></tr></thead>
                 <tbody>
-                    <tr><td><strong>FTP Login Failed</strong></td><td>Verify <code>FTP_HOST</code> (e.g. <code>ftpupload.net</code>), <code>FTP_USERNAME</code>, and vPanel password in GitHub Secrets. Try changing <code>protocol: ftp</code> in <code>deploy.yml</code> if FTPS handshake fails.</td></tr>
+                    <tr><td><strong>FTP Login Failed</strong></td><td>Verify <code>FTP_HOST</code>, <code>FTP_USERNAME</code>, and your hosting FTP password in GitHub Secrets. Try changing <code>protocol: ftp</code> in <code>deploy.yml</code> if FTPS handshake fails.</td></tr>
                     <tr><td><strong>Wrong Remote Directory</strong></td><td>Files landed outside web root. Check InfinityFree File Manager and set <code>FTP_TARGET_DIR</code> to <code>/htdocs/</code> or <code>/yourdomain.com/htdocs/</code> (with trailing slash).</td></tr>
                     <tr><td><strong>Git Authentication Error</strong></td><td>GitHub stopped accepting account passwords. Use a Fine-grained Personal Access Token (PAT) via Windows Credential Manager or SSH key.</td></tr>
                     <tr><td><strong>Deployment Workflow Failed</strong></td><td>Check <strong>GitHub → Actions</strong> logs. If <code>php -l</code> failed, fix the PHP syntax error locally, commit, and push again — broken PHP was never uploaded!</td></tr>

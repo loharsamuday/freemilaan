@@ -11,11 +11,11 @@ if (PHP_SAPI !== 'cli' && isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVE
     exit('Forbidden');
 }
 
-define('DB_HOST', 'sql307.infinityfree.com');
+define('DB_HOST', ''); // Enter your hosting MySQL hostname
 define('DB_PORT', 3306);
-define('DB_NAME', 'if0_43782354_freemilaan');
-define('DB_USER', 'if0_43782354');
-define('DB_PASS', ''); // Paste your InfinityFree MySQL password here
+define('DB_NAME', ''); // Enter your hosting MySQL database name
+define('DB_USER', ''); // Enter your hosting MySQL username
+define('DB_PASS', ''); // Enter your hosting MySQL password
 define('DB_CHARSET', 'utf8mb4');
 
 // Optional production overrides:

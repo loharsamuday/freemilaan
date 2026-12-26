@@ -33,7 +33,7 @@ $dbCfgNow = db_config();
                     <p><strong>Tables:</strong> <?= (int) $dbSchema['total_tables'] ?> · <strong>Columns:</strong> <?= (int) $dbSchema['total_columns'] ?></p>
                     <p><strong>Missing Tables:</strong> <?= count($dbSchema['missing_tables']) ?><?php if ($dbSchema['missing_tables']): ?> (<?= e(implode(', ', $dbSchema['missing_tables'])) ?>)<?php endif; ?></p>
                     <p><strong>Missing Columns:</strong> <?= (int) $dbSchema['missing_columns_count'] ?></p>
-                    <p class="dbm-muted">Online InfinityFree defaults configured in <code>config/database.php</code>: <code>sql307.infinityfree.com:3306</code> · user <code>if0_43782354</code> · DB <code>if0_43782354_freemilaan</code> (password from private <code>production.php</code>).</p>
+                    <p class="dbm-muted">Online production database credentials should be supplied via environment variables or private <code>production.php</code> (outside Git).</p>
                 </div>
             </div>
         </div>
