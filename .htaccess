@@ -1,0 +1,9 @@
+Options -Indexes
+
+<FilesMatch "^(\.env(\..+)?|\.ftp-deploy-sync-state\.json|local\.php|production(\.example)?\.php|deploy(\.(local|example))?\.php|database\.php|deploy\.yml|README\.md|INSTALLATION\.md|DATABASE_SETUP\.md|ADMIN_SETUP\.md|DEPLOYMENT_INFINITYFREE\.md|SECURITY_CHECKLIST\.md|TEST_REPORT\.md|CHANGELOG\.md)$">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "\.(sql|log|bak|ini|gz|tar|bat)$">
+    Require all denied
+</FilesMatch>

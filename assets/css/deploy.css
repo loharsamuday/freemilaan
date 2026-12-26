@@ -1,0 +1,158 @@
+/* Scoped Bootstrap-5-inspired Git & Deployment Suite styles */
+.dep-layout {
+    display: grid;
+    grid-template-columns: 245px minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .dep-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.dep-sidebar {
+    background: #ffffff;
+    border: 1px solid #dee2e6;
+    border-radius: 12px;
+    padding: 0.6rem;
+    box-shadow: 0 4px 16px rgba(32, 24, 24, 0.04);
+    position: sticky;
+    top: 84px;
+}
+
+@media (max-width: 900px) {
+    .dep-sidebar {
+        position: static;
+        display: flex;
+        overflow-x: auto;
+        gap: 0.35rem;
+    }
+}
+
+.dep-sidebar a {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.52rem 0.72rem;
+    border-radius: 8px;
+    text-decoration: none;
+    color: #343a40;
+    font-size: 0.86rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.dep-sidebar a:hover {
+    background: #f4eef0;
+    color: #7c2d3b;
+}
+
+.dep-sidebar a.is-active {
+    background: #7c2d3b;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.dep-step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: rgba(0, 0, 0, 0.08);
+    flex-shrink: 0;
+}
+
+.dep-sidebar a.is-active .dep-step-num {
+    background: rgba(255, 255, 255, 0.24);
+}
+
+.dep-cmd-block {
+    position: relative;
+    background: #1b222c;
+    color: #e6edf3;
+    border-radius: 8px;
+    padding: 0.75rem 4.8rem 0.75rem 0.95rem;
+    margin: 0.5rem 0 0.9rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.dep-copy-btn {
+    position: absolute;
+    top: 0.45rem;
+    right: 0.45rem;
+    padding: 0.24rem 0.58rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.dep-copy-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.dep-flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.75rem 0;
+}
+
+.dep-flow-node {
+    padding: 0.42rem 0.78rem;
+    background: #f8f4f5;
+    border: 1px solid #e2d4d8;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #5b1f2b;
+}
+
+.dep-flow-arrow {
+    color: #7c2d3b;
+    font-weight: 700;
+}
+
+.dep-bilingual {
+    background: #fcfaf7;
+    border-left: 3px solid #7c2d3b;
+    padding: 0.65rem 0.9rem;
+    border-radius: 0 8px 8px 0;
+    margin: 0.65rem 0;
+    font-size: 0.86rem;
+    color: #495057;
+}
+
+.dep-status-pass { background: #d1e7dd; color: #146c43; }
+.dep-status-fail { background: #f8d7da; color: #a51c2c; }
+.dep-status-warning { background: #fff3cd; color: #8a5a00; }
+
+.dep-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin-bottom: 0.85rem;
+}
+
+.dep-field input[type="text"],
+.dep-field input[type="url"],
+.dep-field select {
+    padding: 0.48rem 0.7rem;
+    border: 1px solid #ced4da;
+    border-radius: 8px;
+    font-size: 0.9rem;
+}

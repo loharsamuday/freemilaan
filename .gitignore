@@ -1,0 +1,14 @@
+/config/local.php
+/config/production.php
+/config/deploy.local.php
+.env
+.env.*
+/.ftp-deploy-sync-state.json
+*.bak
+*.log
+*.tar.gz
+/logs/*
+/uploads/*
+!/logs/.gitkeep
+!/uploads/.gitkeep
+!/uploads/.htaccess

@@ -1,0 +1,128 @@
+name: Deploy FreeMilaan to InfinityFree
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate and preview only (skip FTP upload)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+concurrency:
+  group: infinityfree-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  validate-and-deploy:
+    name: Lint PHP & Deploy via FTP/FTPS
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: none
+
+      - name: Syntax-check all PHP files (fail fast before upload)
+        run: |
+          set -e
+          find . -path ./vendor -prune -o -path ./.git -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Validate required secrets are configured
+        if: ${{ inputs.dry_run != 'true' }}
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_TARGET_DIR: ${{ secrets.FTP_TARGET_DIR }}
+        run: |
+          missing=0
+          for name in FTP_HOST FTP_USERNAME FTP_PASSWORD FTP_TARGET_DIR; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required GitHub secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Preview files eligible for deployment (dry run)
+        if: ${{ inputs.dry_run == 'true' }}
+        run: |
+          echo "Dry run enabled. Commit: ${GITHUB_SHA}"
+          git diff --name-status HEAD~1 HEAD || git ls-files
+
+      - name: Deploy changed files to InfinityFree via FTPS
+        if: ${{ inputs.dry_run != 'true' }}
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_HOST }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ secrets.FTP_TARGET_DIR }}
+          protocol: ftps
+          port: 21
+          security: loose
+          dangerous-clean-slate: false
+          exclude: |
+            **/.git*
+            **/.git/**
+            **/.github/**
+            **/.vscode/**
+            **/.idea/**
+            config/local.php
+            config/production.php
+            config/deploy.local.php
+            **/.env
+            **/.env.*
+            logs/**
+            uploads/*
+            uploads/db-backups/**
+            tests/**
+            scripts/**
+            **/*.log
+            **/*.bak
+            **/*.tar.gz
+            **/*.zip
+            **/*.md
+            **/node_modules/**
+            **/vendor/bin/**
+
+      - name: Post-deploy HTTP smoke test (if LIVE_SITE_URL variable or secret is set)
+        if: ${{ inputs.dry_run != 'true' }}
+        env:
+          LIVE_SITE_URL: ${{ vars.LIVE_SITE_URL }}
+        run: |
+          if [ -z "$LIVE_SITE_URL" ]; then
+            echo "LIVE_SITE_URL repository variable not set; skipping remote HTTP smoke check."
+            exit 0
+          fi
+          TARGET="${LIVE_SITE_URL%/}"
+          for path in "/?page=home" "/?page=login" "/assets/css/style.css" "/assets/js/app.js"; do
+            CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 20 "${TARGET}${path}")
+            echo "CHECK ${path} -> HTTP ${CODE}"
+            if [ "$CODE" -lt 200 ] || [ "$CODE" -ge 400 ]; then
+              echo "::warning::Unexpected HTTP status ${CODE} for ${path}"
+            fi
+          done
+          DB_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 20 "${TARGET}/config/database.php")
+          echo "SECURITY CHECK /config/database.php -> HTTP ${DB_CODE}"
+          if [ "$DB_CODE" = "200" ]; then
+            echo "::error::Security check failed: /config/database.php returned HTTP 200!"
+            exit 1
+          fi
