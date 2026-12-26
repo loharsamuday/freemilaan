@@ -125,7 +125,7 @@ function db_bootstrap_config(): void
             'DB_PORT' => ($envPort !== false && $envPort !== '') ? (int) $envPort : 3306,
             'DB_NAME' => getenv('DB_NAME') ?: 'if0_43782354_freemilaan',
             'DB_USER' => getenv('DB_USER') ?: 'if0_43782354',
-            'DB_PASS' => $envPass !== false ? (string) $envPass : '',
+            'DB_PASS' => $envPass !== false ? (string) $envPass : 'dBAOzMWvqco2',
             'DB_CHARSET' => getenv('DB_CHARSET') ?: 'utf8mb4',
         ];
     }

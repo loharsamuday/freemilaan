@@ -238,6 +238,25 @@ h3 { font-size: 18px; }
 .admin-nav-count { min-width: 20px; padding: 1px 7px; border-radius: 999px; background: #f2eef0; color: var(--muted); font-size: 11px; font-weight: 700; text-align: center; line-height: 1.5; }
 .admin-nav-count.has-items { background: var(--rose-soft); color: var(--rose-dark); }
 .admin-section-nav a.is-active .admin-nav-count { background: rgba(255, 255, 255, .24); color: #fff; }
+.admin-auto-approve-grid { width: min(var(--content), calc(100% - 48px)); margin: 0 auto 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.admin-auto-approve-card { width: 100%; margin: 0; padding: 18px 22px; border: 1px solid var(--line); border-radius: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; background: white; box-shadow: 0 8px 26px rgba(67, 37, 53, .05); scroll-margin-top: calc(var(--header-h) + 76px); }
+.admin-auto-approve-copy { min-width: 0; flex: 1 1 240px; }
+.admin-heading-row { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.admin-heading-row h2 { margin: 0; }
+.admin-auto-approve-pill { min-height: 28px; padding: 4px 12px; border: 1px solid transparent; transition: filter .16s ease, border-color .16s ease; }
+.admin-auto-approve-pill:hover { filter: brightness(.96); border-color: currentColor; }
+.admin-auto-approve-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.admin-auto-approve-title h2 { margin: 0; font-size: 20px; }
+.admin-auto-approve-copy p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; }
+.admin-auto-approve-form { flex-shrink: 0; }
+.auto-approve-toggle-btn { min-height: 44px; padding: 6px 16px 6px 8px; border: 1px solid var(--line); border-radius: 999px; display: inline-flex; align-items: center; gap: 10px; background: #faf7f8; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: border-color .16s ease, background .16s ease, color .16s ease; }
+.auto-approve-toggle-btn:hover { border-color: #d9aebc; background: #fff8fa; }
+.auto-approve-toggle-btn.is-on { border-color: #1f7a4c; background: #eef9f2; color: #165d39; }
+.auto-approve-toggle-btn.is-on:hover { background: #e1f4e8; }
+.auto-approve-switch { position: relative; width: 42px; height: 24px; border-radius: 999px; display: inline-block; background: #c9c1c6; transition: background .18s ease; }
+.auto-approve-toggle-btn.is-on .auto-approve-switch { background: #1f7a4c; }
+.auto-approve-knob { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: white; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .18s ease; }
+.auto-approve-toggle-btn.is-on .auto-approve-knob { transform: translateX(18px); }
 .admin-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 34px; }
 .admin-stats .stat-card { min-height: 0; padding: 18px 20px; justify-content: space-between; }
 .admin-stats .stat-card strong { margin: 8px 0 0; font-size: 30px; line-height: 1.1; }
@@ -457,6 +476,7 @@ h3 { font-size: 18px; }
     .dash-hero { grid-template-columns: 1fr; padding: 24px; }
     .dash-main-grid { grid-template-columns: 1fr; }
     .dash-activity-grid { grid-template-columns: 1fr; }
+    .admin-auto-approve-grid { grid-template-columns: 1fr; }
     .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .admin-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .moderation-form { grid-template-columns: 1fr; }
@@ -525,7 +545,7 @@ h3 { font-size: 18px; }
 @media (max-width: 480px) {
     .site-header-inner { padding: 0 16px; }
     .brand { font-size: 19px; }
-    .section, .feature-grid, .stats-grid, .page-heading, .profile-grid, .two-column, .messages-layout, .admin-section, .admin-section-nav, .dashboard-shell { width: calc(100% - 32px); }
+    .section, .feature-grid, .stats-grid, .page-heading, .profile-grid, .two-column, .messages-layout, .admin-section, .admin-section-nav, .admin-auto-approve-grid, .dashboard-shell { width: calc(100% - 32px); }
     .stats-grid, .profile-grid { grid-template-columns: 1fr; }
     .dashboard-shell { margin: 18px auto 48px; gap: 16px; }
     .dash-hero { padding: 20px 18px; border-radius: 18px; gap: 18px; }
@@ -552,6 +572,8 @@ h3 { font-size: 18px; }
     .dash-visitor-row time { width: 100%; padding-left: 58px; margin-top: -6px; font-size: 11px; }
     .dash-trust-strip { padding: 16px; }
     .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .admin-auto-approve-card { padding: 16px; }
+    .admin-auto-approve-form, .auto-approve-toggle-btn { width: 100%; justify-content: center; }
     .admin-stats .stat-card { padding: 14px 15px; }
     .admin-stats .stat-card strong { font-size: 24px; }
     .admin-filter, .admin-user-filter { grid-template-columns: 1fr; }

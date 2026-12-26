@@ -194,6 +194,8 @@ $adminPaginationUrl = static function (string $pageKey, int $page, array $filter
 <?php if ($user['role'] === 'admin'):
     $dbSchemaQuick = (new DatabaseSchemaManager($pdo))->detectDatabaseSchema(false);
     $dbMissingTotal = count($dbSchemaQuick['missing_tables']) + (int) $dbSchemaQuick['missing_columns_count'];
+    $autoApproveEnabled = auto_approve_new_users_enabled($pdo);
+    $autoApprovePhotosEnabled = auto_approve_photos_enabled($pdo);
 ?>
 <div class="dbm-admin-banner">
     <div>
@@ -207,6 +209,56 @@ $adminPaginationUrl = static function (string $pageKey, int $page, array $filter
         <a class="dbm-btn dbm-btn-outline dbm-btn-sm" href="?page=deploy">Git Deployment Suite</a>
         <a class="dbm-btn dbm-btn-primary dbm-btn-sm" href="?page=db-manager">Open Database Manager</a>
     </div>
+</div>
+<div class="admin-auto-approve-grid">
+    <section class="admin-auto-approve-card" id="auto-approve" aria-labelledby="auto-approve-heading">
+        <div class="admin-auto-approve-copy">
+            <div class="admin-auto-approve-title">
+                <h2 id="auto-approve-heading">Auto-approve new users</h2>
+                <span class="status <?= $autoApproveEnabled ? 'status-approved' : 'status-deactivated' ?>"><?= $autoApproveEnabled ? 'ON' : 'OFF' ?></span>
+            </div>
+            <p class="muted">
+                <?php if ($autoApproveEnabled): ?>
+                    Newly registered users' profiles are approved automatically and stay approved on profile edits (previously rejected profiles still need review). Existing pending profiles still require manual review.
+                <?php else: ?>
+                    When turned ON, newly registered users' profiles are approved automatically without waiting in the pending review queue.
+                <?php endif; ?>
+            </p>
+        </div>
+        <form class="admin-auto-approve-form" method="post" action="?page=admin">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="admin_toggle_auto_approve">
+            <input type="hidden" name="enabled" value="<?= $autoApproveEnabled ? '0' : '1' ?>">
+            <button class="auto-approve-toggle-btn<?= $autoApproveEnabled ? ' is-on' : '' ?>" type="submit" aria-pressed="<?= $autoApproveEnabled ? 'true' : 'false' ?>">
+                <span class="auto-approve-switch" aria-hidden="true"><span class="auto-approve-knob"></span></span>
+                <span><?= $autoApproveEnabled ? 'Turn OFF' : 'Turn ON' ?></span>
+            </button>
+        </form>
+    </section>
+    <section class="admin-auto-approve-card" id="auto-approve-photos" aria-labelledby="auto-approve-photos-heading">
+        <div class="admin-auto-approve-copy">
+            <div class="admin-auto-approve-title">
+                <h2 id="auto-approve-photos-heading">Auto-approve uploaded photos</h2>
+                <span class="status <?= $autoApprovePhotosEnabled ? 'status-approved' : 'status-deactivated' ?>"><?= $autoApprovePhotosEnabled ? 'ON' : 'OFF' ?></span>
+            </div>
+            <p class="muted">
+                <?php if ($autoApprovePhotosEnabled): ?>
+                    Newly uploaded photos are approved automatically and visible right away. Existing pending photos still require manual review.
+                <?php else: ?>
+                    When turned ON, newly uploaded photos are approved automatically without waiting in the pending review queue.
+                <?php endif; ?>
+            </p>
+        </div>
+        <form class="admin-auto-approve-form" method="post" action="?page=admin">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="admin_toggle_auto_approve_photos">
+            <input type="hidden" name="enabled" value="<?= $autoApprovePhotosEnabled ? '0' : '1' ?>">
+            <button class="auto-approve-toggle-btn<?= $autoApprovePhotosEnabled ? ' is-on' : '' ?>" type="submit" aria-pressed="<?= $autoApprovePhotosEnabled ? 'true' : 'false' ?>">
+                <span class="auto-approve-switch" aria-hidden="true"><span class="auto-approve-knob"></span></span>
+                <span><?= $autoApprovePhotosEnabled ? 'Turn OFF' : 'Turn ON' ?></span>
+            </button>
+        </form>
+    </section>
 </div>
 <?php endif; ?>
 <section class="stats-grid admin-stats">
@@ -278,7 +330,7 @@ $adminPaginationUrl = static function (string $pageKey, int $page, array $filter
 </section>
 
 <section class="admin-section" id="photos">
-    <div class="section-heading"><div><span class="eyebrow">Photo review</span><h2>Profile photos</h2></div>
+    <div class="section-heading"><div><span class="eyebrow">Photo review</span><div class="admin-heading-row"><h2>Profile photos</h2><?php if ($user['role'] === 'admin'): ?><a class="status status-<?= $autoApprovePhotosEnabled ? 'approved' : 'deactivated' ?> admin-auto-approve-pill" href="#auto-approve-photos">Auto-approve <?= $autoApprovePhotosEnabled ? 'ON' : 'OFF' ?></a><?php endif; ?></div></div>
         <form class="admin-filter" method="get"><input type="hidden" name="page" value="admin"><label for="photo-status">Status<select id="photo-status" name="photo_status"><?php foreach (['pending', 'approved', 'rejected'] as $status): ?><option value="<?= e($status) ?>" <?= $photoStatus === $status ? 'selected' : '' ?>><?= e(ucfirst($status)) ?></option><?php endforeach; ?></select></label><label for="photo-q">Search<input id="photo-q" type="search" name="photo_q" value="<?= e($photoQuery) ?>" maxlength="100" placeholder="Member name or email"></label><button class="button button-small" type="submit">Filter photos</button></form>
     </div>
     <p class="admin-results-summary"><?= $photoResult['total'] ?> matching photos</p>

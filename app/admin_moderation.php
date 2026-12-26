@@ -97,13 +97,63 @@ function admin_paginated_result(PDO $pdo, string $countSql, string $listSql, arr
     ];
 }
 
+function auto_approve_new_users_enabled(PDO $pdo): bool
+{
+    return app_boolean_setting_enabled($pdo, 'auto_approve_new_users');
+}
+
+function auto_approve_photos_enabled(PDO $pdo): bool
+{
+    return app_boolean_setting_enabled($pdo, 'auto_approve_photos');
+}
+
+function handle_admin_toggle_setting(
+    PDO $pdo,
+    int $staffId,
+    string $settingKey,
+    string $actionPrefix,
+    string $enabledNote,
+    string $disabledNote,
+    string $enabledFlash,
+    string $disabledFlash,
+    string $redirectUrl
+): never {
+    $rawEnabled = $_POST['enabled'] ?? null;
+    if (!is_string($rawEnabled) || !in_array($rawEnabled, ['0', '1'], true)) {
+        throw new DomainException('Choose a valid auto-approval setting.');
+    }
+    $targetEnabled = $rawEnabled === '1';
+    $pdo->beginTransaction();
+    $currentStmt = $pdo->prepare('SELECT setting_value FROM app_settings WHERE setting_key = ? FOR UPDATE');
+    $currentStmt->execute([$settingKey]);
+    $currentRaw = $currentStmt->fetchColumn();
+    $currentEnabled = $currentRaw !== false && filter_var($currentRaw, FILTER_VALIDATE_BOOLEAN);
+    if ($currentEnabled !== $targetEnabled) {
+        $upsert = $pdo->prepare(
+            "INSERT INTO app_settings (setting_key, setting_value, value_type)
+             VALUES (?, ?, 'boolean')
+             ON DUPLICATE KEY UPDATE
+                 setting_value = VALUES(setting_value),
+                 value_type = 'boolean'"
+        );
+        $upsert->execute([$settingKey, $targetEnabled ? '1' : '0']);
+        $actionType = $targetEnabled ? $actionPrefix . '_enabled' : $actionPrefix . '_disabled';
+        $auditNote = $targetEnabled ? $enabledNote : $disabledNote;
+        record_admin_moderation_action($pdo, $staffId, $actionType, null, null, null, null, $auditNote);
+    }
+    $pdo->commit();
+    flash('success', $targetEnabled ? $enabledFlash : $disabledFlash);
+    redirect($redirectUrl);
+}
+
 function handle_admin_moderation_action(PDO $pdo, string $action): void
 {
-    $staff = in_array($action, ['admin_update_user', 'admin_update_role'], true)
+    $isToggleAction = in_array($action, ['admin_toggle_auto_approve', 'admin_toggle_auto_approve_photos'], true);
+    $staff = in_array($action, ['admin_update_user', 'admin_update_role', 'admin_toggle_auto_approve', 'admin_toggle_auto_approve_photos'], true)
         ? require_admin()
         : require_moderator();
     $staffId = (int) $staff['id'];
-    $note = required_moderation_note();
+    $note = $isToggleAction ? '' : required_moderation_note();
 
     switch ($action) {
         case 'admin_update_report':
@@ -262,6 +312,32 @@ function handle_admin_moderation_action(PDO $pdo, string $action): void
             $pdo->commit();
             flash('success', 'The account role was updated; its existing sessions have been invalidated.');
             redirect('?page=admin#users');
+
+        case 'admin_toggle_auto_approve':
+            handle_admin_toggle_setting(
+                $pdo,
+                $staffId,
+                'auto_approve_new_users',
+                'auto_approve',
+                'Automatic approval for new users turned ON.',
+                'Automatic approval for new users turned OFF.',
+                'Auto-approve for new users is now ON. New registrations will be approved automatically.',
+                'Auto-approve for new users is now OFF. New registrations will require manual review.',
+                '?page=admin#auto-approve'
+            );
+
+        case 'admin_toggle_auto_approve_photos':
+            handle_admin_toggle_setting(
+                $pdo,
+                $staffId,
+                'auto_approve_photos',
+                'auto_approve_photos',
+                'Automatic approval for uploaded photos turned ON.',
+                'Automatic approval for uploaded photos turned OFF.',
+                'Auto-approve for uploaded photos is now ON. Newly uploaded photos will be approved automatically.',
+                'Auto-approve for uploaded photos is now OFF. Newly uploaded photos will require manual review.',
+                '?page=admin#auto-approve-photos'
+            );
 
         default:
             throw new DomainException('Unknown moderation action.');

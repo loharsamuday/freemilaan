@@ -20,5 +20,6 @@ define('DB_CHARSET', 'utf8mb4');
 
 // Optional production overrides:
 // define('APP_BASE_URL', 'https://your-domain.infinityfreeapp.com');
+// define('FORCE_HTTPS', true); // Set false temporarily only before SSL is activated on your domain
 // define('PROFILE_PHOTO_OUTPUT_FORMAT', 'webp'); // Faster on shared hosting CPUs
-// define('PROFILE_PHOTO_DIR', '/home/.../freemilan-private/profile-photos');
+// define('PROFILE_PHOTO_DIR', __DIR__ . '/../uploads/profile-photos'); // Leave unset for auto-fallback (prefers ../freemilan-private/profile-photos, falls back to protected uploads/profile-photos on hosts like InfinityFree)

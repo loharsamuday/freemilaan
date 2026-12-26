@@ -45,10 +45,11 @@ $photos = $statement->fetchAll();
 <?php
 $acceptedPhotoTypes = array_keys(profile_photo_supported_input_types());
 $acceptedPhotoLabel = in_array('image/avif', $acceptedPhotoTypes, true) ? 'JPEG, PNG, WebP, or AVIF' : 'JPEG, PNG, or WebP';
+$autoApprovePhotosEnabled = app_boolean_setting_enabled($pdo, 'auto_approve_photos');
 ?>
 <section class="photo-manager">
     <div class="section-heading"><div><span class="eyebrow">Profile photos</span><h2>Show a little more of you.</h2></div><span class="muted"><?= count($photos) ?> / <?= PROFILE_PHOTO_MAX_COUNT ?> photos</span></div>
-    <p class="muted"><?= e($acceptedPhotoLabel) ?>. Maximum <?= (int) (PROFILE_PHOTO_MAX_BYTES / 1024 / 1024) ?> MB per photo. Uploaded photos are automatically compressed to AVIF/WebP for faster loading and appear to other members after moderation.</p>
+    <p class="muted"><?= e($acceptedPhotoLabel) ?>. Maximum <?= (int) (PROFILE_PHOTO_MAX_BYTES / 1024 / 1024) ?> MB per photo. Uploaded photos are automatically compressed to AVIF/WebP for faster loading and <?= $autoApprovePhotosEnabled ? 'are approved automatically.' : 'appear to other members after moderation.' ?></p>
     <form class="photo-upload-form" method="post" action="?page=profile" enctype="multipart/form-data">
         <?= csrf_field() ?><input type="hidden" name="action" value="upload_photos">
         <label for="profile-photos">Choose photos</label>

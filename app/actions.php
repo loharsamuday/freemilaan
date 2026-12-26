@@ -26,6 +26,8 @@ function handle_post(PDO $pdo): void
             'admin_moderate_photo',
             'admin_update_user',
             'admin_update_role',
+            'admin_toggle_auto_approve',
+            'admin_toggle_auto_approve_photos',
         ], true)) {
             handle_admin_moderation_action($pdo, $action);
             return;
@@ -69,15 +71,22 @@ function handle_post(PDO $pdo): void
                     throw new DomainException('An account already uses that email address.');
                 }
                 $pdo->beginTransaction();
+                $autoApprove = auto_approve_new_users_enabled($pdo);
+                $initialModerationStatus = $autoApprove ? 'approved' : 'pending';
                 $statement = $pdo->prepare('INSERT INTO users (full_name, email, mobile_number, password_hash) VALUES (?, ?, ?, ?)');
                 $statement->execute([$name, $email, $mobileNumber, password_hash($password, PASSWORD_DEFAULT)]);
                 $userId = (int) $pdo->lastInsertId();
-                $statement = $pdo->prepare('INSERT INTO profiles (user_id, gender, birth_date) VALUES (?, ?, ?)');
-                $statement->execute([$userId, $gender, $birthDate]);
+                $statement = $pdo->prepare('INSERT INTO profiles (user_id, gender, birth_date, moderation_status) VALUES (?, ?, ?, ?)');
+                $statement->execute([$userId, $gender, $birthDate, $initialModerationStatus]);
                 $pdo->commit();
                 session_regenerate_id(true);
                 $_SESSION['user'] = ['id' => $userId, 'full_name' => $name, 'email' => $email, 'role' => 'user', 'status' => 'active', 'session_version' => 0];
-                flash('success', 'Welcome to FreeMilaan. Add a few details to help others discover your profile.');
+                flash(
+                    'success',
+                    $autoApprove
+                        ? 'Welcome to FreeMilaan. Your profile is approved—add a few details so others can discover you.'
+                        : 'Welcome to FreeMilaan. Add a few details to help others discover your profile.'
+                );
                 redirect('?page=dashboard');
 
             case 'login':
@@ -249,12 +258,20 @@ function handle_post(PDO $pdo): void
                 if (!is_string($visibility) || !in_array($visibility, ['visible', 'hidden'], true)) {
                     throw new DomainException('Choose whether your profile should be visible or hidden.');
                 }
+                $pdo->beginTransaction();
+                $statusLock = $pdo->prepare('SELECT moderation_status FROM profiles WHERE user_id = ? FOR UPDATE');
+                $statusLock->execute([$user['id']]);
+                $currentModerationStatus = $statusLock->fetchColumn();
+                $autoApprove = auto_approve_new_users_enabled($pdo);
+                $nextModerationStatus = ($autoApprove && is_string($currentModerationStatus) && $currentModerationStatus !== 'rejected')
+                    ? 'approved'
+                    : 'pending';
                 $statement = $pdo->prepare(
                     "UPDATE profiles
                      SET about_me = ?, city = ?, country = ?, occupation = ?, education = ?, religion = ?, community = ?,
                          family_type = ?, family_values = ?, siblings_count = ?, languages = ?, diet = ?, smoking = ?, drinking = ?,
                          partner_expectations = ?, interests = ?, height_cm = ?, marital_status = ?, visibility = ?,
-                         moderation_status = 'pending', updated_at = NOW()
+                         moderation_status = ?, updated_at = NOW()
                      WHERE user_id = ?"
                 );
                 $statement->execute([
@@ -277,9 +294,16 @@ function handle_post(PDO $pdo): void
                     $height,
                     $maritalStatus !== '' ? $maritalStatus : null,
                     $visibility,
+                    $nextModerationStatus,
                     $user['id'],
                 ]);
-                flash('success', 'Your profile has been saved and sent for moderator review.');
+                $pdo->commit();
+                flash(
+                    'success',
+                    $nextModerationStatus === 'approved'
+                        ? 'Your profile has been saved and is approved.'
+                        : 'Your profile has been saved and sent for moderator review.'
+                );
                 redirect('?page=profile');
 
             case 'upload_photos':
@@ -288,10 +312,14 @@ function handle_post(PDO $pdo): void
                 $summary = save_profile_photos($pdo, (int) $user['id'], $files);
                 $label = $summary['count'] === 1 ? 'Your photo was' : 'Your photos were';
                 $formatLabel = implode('/', $summary['formats']);
+                $statusSuffix = ($summary['moderation_status'] ?? 'pending') === 'approved'
+                    ? 'and uploaded. ' . ($summary['count'] === 1 ? 'It is now approved.' : 'They are now approved.')
+                    : 'and uploaded for moderator review.';
                 flash(
                     'success',
                     $label . ' compressed to ' . $formatLabel
-                    . ' (' . format_bytes($summary['original_bytes']) . ' → ' . format_bytes($summary['compressed_bytes']) . ') and uploaded.'
+                    . ' (' . format_bytes($summary['original_bytes']) . ' → ' . format_bytes($summary['compressed_bytes']) . ') '
+                    . $statusSuffix
                 );
                 redirect('?page=profile');
 

@@ -12,11 +12,22 @@ if (!defined('APP_BASE_URL')) {
     define('APP_BASE_URL', rtrim(getenv('APP_BASE_URL') ?: '', '/'));
 }
 
+$profilePhotoDirEnv = getenv('FREEMILAN_PROFILE_PHOTO_DIR');
+$profilePhotoDirFromEnv = $profilePhotoDirEnv !== false && trim((string) $profilePhotoDirEnv) !== '';
+if (!defined('PROFILE_PHOTO_DIR_EXPLICIT')) {
+    define('PROFILE_PHOTO_DIR_EXPLICIT', defined('PROFILE_PHOTO_DIR') || $profilePhotoDirFromEnv);
+}
 if (!defined('PROFILE_PHOTO_DIR')) {
+    $projectRoot = dirname(__DIR__);
+    $parentName = strtolower(basename(dirname($projectRoot)));
+    $defaultPrivateBase = in_array($parentName, ['htdocs', 'public_html', 'www'], true)
+        ? dirname($projectRoot, 2)
+        : dirname($projectRoot, 1);
     define(
         'PROFILE_PHOTO_DIR',
-        getenv('FREEMILAN_PROFILE_PHOTO_DIR')
-            ?: dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'freemilan-private' . DIRECTORY_SEPARATOR . 'profile-photos'
+        $profilePhotoDirFromEnv
+            ? trim((string) $profilePhotoDirEnv)
+            : rtrim($defaultPrivateBase, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'freemilan-private' . DIRECTORY_SEPARATOR . 'profile-photos'
     );
 }
 if (!defined('PROFILE_PHOTO_MAX_BYTES')) {

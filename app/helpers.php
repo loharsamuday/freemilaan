@@ -186,11 +186,108 @@ function send_password_reset_email(string $email, string $resetLink): bool
     return true;
 }
 
-function profile_photo_directory(bool $requireWritable = true): string
+function is_path_inside_directory(string $path, string $baseDirectory): bool
 {
-    $directory = rtrim(PROFILE_PHOTO_DIR, DIRECTORY_SEPARATOR);
-    if ($directory === '' || is_link($directory)) {
-        throw new DomainException('Photo storage is not configured safely. Contact the site administrator.');
+    $normPath = rtrim(str_replace('\\', '/', $path), '/');
+    $normBase = rtrim(str_replace('\\', '/', $baseDirectory), '/');
+    if (DIRECTORY_SEPARATOR === '\\') {
+        $normPath = strtolower($normPath);
+        $normBase = strtolower($normBase);
+    }
+    if ($normBase === '') {
+        return str_starts_with($normPath, '/');
+    }
+    return $normPath === $normBase || str_starts_with($normPath, $normBase . '/');
+}
+
+function is_photo_htaccess_protected(string $htaccessPath): bool
+{
+    if (@is_link($htaccessPath) || !@is_file($htaccessPath)) {
+        return false;
+    }
+    $contents = @file_get_contents($htaccessPath);
+    if ($contents === false) {
+        return false;
+    }
+    return preg_match('/^\s*(?:Require\s+all\s+denied|Deny\s+from\s+all)\s*$/im', $contents) === 1;
+}
+
+function ensure_profile_photo_directory_protected(string $directory, string $projectRoot, bool $requireWritable): bool
+{
+    if (!is_path_inside_directory($directory, $projectRoot)) {
+        return true;
+    }
+
+    $normDir = rtrim(str_replace('\\', '/', $directory), '/');
+    $normRoot = rtrim(str_replace('\\', '/', $projectRoot), '/');
+    $relative = ltrim(substr($normDir, strlen($normRoot)), '/');
+    $segments = $relative === '' ? [] : explode('/', $relative);
+    $current = rtrim($projectRoot, '\\/');
+
+    foreach ($segments as $segment) {
+        if ($segment === '' || $segment === '.' || $segment === '..') {
+            return false;
+        }
+        $current .= DIRECTORY_SEPARATOR . $segment;
+        if (@is_link($current)) {
+            return false;
+        }
+        if (!@is_dir($current)) {
+            if (!$requireWritable || (!@mkdir($current, 0700) && !@is_dir($current))) {
+                return false;
+            }
+        }
+        if ($requireWritable) {
+            $htaccess = $current . DIRECTORY_SEPARATOR . '.htaccess';
+            if (@is_link($htaccess)) {
+                return false;
+            }
+            if (@is_file($htaccess)) {
+                if (is_photo_htaccess_protected($htaccess)) {
+                    continue;
+                }
+                $existing = @file_get_contents($htaccess);
+                if ($existing === false || trim($existing) !== '') {
+                    return false;
+                }
+            }
+            $rule = "Require all denied\n";
+            if (@file_put_contents($htaccess, $rule, LOCK_EX) !== strlen($rule)) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+function profile_photo_directory_explicit(): bool
+{
+    return defined('PROFILE_PHOTO_DIR_EXPLICIT') ? (bool) PROFILE_PHOTO_DIR_EXPLICIT : true;
+}
+
+function profile_photo_directory_candidates(): array
+{
+    $primary = rtrim(PROFILE_PHOTO_DIR, DIRECTORY_SEPARATOR);
+    if (profile_photo_directory_explicit()) {
+        return [$primary];
+    }
+
+    $fallback = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'profile-photos';
+    if ($primary === $fallback || (DIRECTORY_SEPARATOR === '\\' && strcasecmp($primary, $fallback) === 0)) {
+        return [$primary];
+    }
+    return [$primary, $fallback];
+}
+
+function profile_photo_directory_prepare(string $directory, bool $requireWritable, bool $strict, string $projectRoot): ?string
+{
+    $directory = rtrim($directory, DIRECTORY_SEPARATOR);
+    if ($directory === '' || @is_link($directory)) {
+        if ($strict) {
+            throw new DomainException('Photo storage is not configured safely. Contact the site administrator.');
+        }
+        return null;
     }
     $isWindowsDrivePath = strlen($directory) >= 3
         && ctype_alpha($directory[0])
@@ -201,19 +298,34 @@ function profile_photo_directory(bool $requireWritable = true): string
         ? $isWindowsDrivePath || $isWindowsUncPath
         : str_starts_with($directory, '/');
     if (!$isAbsolute) {
-        throw new DomainException('Photo storage must use an absolute path. Contact the site administrator.');
+        if ($strict) {
+            throw new DomainException('Photo storage must use an absolute path. Contact the site administrator.');
+        }
+        return null;
     }
 
-    if (!is_dir($directory)) {
-        if (!$requireWritable || (!mkdir($directory, 0700, true) && !is_dir($directory))) {
-            throw new DomainException('Photo storage is unavailable. Contact the site administrator.');
+    if (!$strict && is_path_inside_directory($directory, $projectRoot)) {
+        if (!ensure_profile_photo_directory_protected($directory, $projectRoot, $requireWritable)) {
+            return null;
         }
     }
-    if ($requireWritable && !is_writable($directory)) {
+
+    if (!@is_dir($directory)) {
+        if (!$requireWritable || (!@mkdir($directory, 0700, true) && !@is_dir($directory))) {
+            if ($strict) {
+                throw new DomainException('Photo storage is unavailable. Contact the site administrator.');
+            }
+            return null;
+        }
+    }
+    if ($requireWritable && !@is_writable($directory)) {
         $probe = $directory . DIRECTORY_SEPARATOR . '.write-probe-' . bin2hex(random_bytes(8));
         $handle = @fopen($probe, 'xb');
         if ($handle === false) {
-            throw new DomainException('Photo storage is not writable. Contact the site administrator.');
+            if ($strict) {
+                throw new DomainException('Photo storage is not writable. Contact the site administrator.');
+            }
+            return null;
         }
         fclose($handle);
         if (!@unlink($probe)) {
@@ -222,6 +334,23 @@ function profile_photo_directory(bool $requireWritable = true): string
     }
 
     return $directory;
+}
+
+function profile_photo_directory(bool $requireWritable = true): string
+{
+    $projectRoot = dirname(__DIR__);
+    $explicit = profile_photo_directory_explicit();
+    foreach (profile_photo_directory_candidates() as $candidate) {
+        $resolved = profile_photo_directory_prepare($candidate, $requireWritable, $explicit, $projectRoot);
+        if ($resolved !== null) {
+            return $resolved;
+        }
+    }
+
+    if ($requireWritable) {
+        error_log('FreeMilaan profile photo storage is unavailable across default and fallback directories.');
+    }
+    throw new DomainException('Photo storage is unavailable. Contact the site administrator.');
 }
 
 function format_bytes(int $bytes): string
@@ -606,7 +735,21 @@ function save_profile_photos(PDO $pdo, int $userId, array $files): array
             throw new DomainException('You can keep up to ' . PROFILE_PHOTO_MAX_COUNT . ' profile photos. Remove a photo before adding another.');
         }
 
-        $insert = $pdo->prepare('INSERT INTO profile_photos (user_id, file_name, mime_type, file_size, is_primary) VALUES (?, ?, ?, ?, ?)');
+        $autoApprovePhotos = app_boolean_setting_enabled($pdo, 'auto_approve_photos');
+        $moderationStatus = $autoApprovePhotos ? 'approved' : 'pending';
+        $hasApprovedPrimary = false;
+        if ($autoApprovePhotos) {
+            $approvedPrimaryStmt = $pdo->prepare(
+                "SELECT id FROM profile_photos WHERE user_id = ? AND is_primary = 1 AND moderation_status = 'approved' LIMIT 1"
+            );
+            $approvedPrimaryStmt->execute([$userId]);
+            $hasApprovedPrimary = (bool) $approvedPrimaryStmt->fetchColumn();
+            if (!$hasApprovedPrimary && $existingCount > 0 && count($processed) > 0) {
+                $pdo->prepare('UPDATE profile_photos SET is_primary = 0 WHERE user_id = ?')->execute([$userId]);
+            }
+        }
+
+        $insert = $pdo->prepare('INSERT INTO profile_photos (user_id, file_name, mime_type, file_size, moderation_status, is_primary) VALUES (?, ?, ?, ?, ?, ?)');
         foreach ($processed as $index => $photo) {
             $attempts = 0;
             do {
@@ -631,12 +774,16 @@ function save_profile_photos(PDO $pdo, int $userId, array $files): array
             } finally {
                 fclose($handle);
             }
+            $isPrimary = $autoApprovePhotos
+                ? (!$hasApprovedPrimary && $index === 0 ? 1 : 0)
+                : ($existingCount === 0 && $index === 0 ? 1 : 0);
             $insert->execute([
                 $userId,
                 $fileName,
                 $photo['mime'],
                 $photo['size'],
-                $existingCount === 0 && $index === 0 ? 1 : 0,
+                $moderationStatus,
+                $isPrimary,
             ]);
         }
 
@@ -658,6 +805,7 @@ function save_profile_photos(PDO $pdo, int $userId, array $files): array
         'formats' => array_keys($formatsUsed),
         'original_bytes' => $originalBytes,
         'compressed_bytes' => $compressedBytes,
+        'moderation_status' => $moderationStatus,
     ];
 }
 
@@ -667,19 +815,52 @@ function profile_photo_path(string $fileName, bool $requireWritable = false): ?s
         return null;
     }
 
-    $directory = realpath(profile_photo_directory($requireWritable));
-    if ($directory === false) {
-        return null;
+    $explicit = profile_photo_directory_explicit();
+    if ($explicit) {
+        $directory = @realpath(profile_photo_directory($requireWritable));
+        if ($directory === false) {
+            return null;
+        }
+        $path = @realpath($directory . DIRECTORY_SEPARATOR . $fileName);
+        $resolvedDirectory = $path === false ? '' : dirname($path);
+        $directoryMatches = DIRECTORY_SEPARATOR === '\\'
+            ? strcasecmp($resolvedDirectory, $directory) === 0
+            : strcmp($resolvedDirectory, $directory) === 0;
+        if ($path === false || !$directoryMatches) {
+            return null;
+        }
+        return $path;
     }
-    $path = realpath($directory . DIRECTORY_SEPARATOR . $fileName);
-    $resolvedDirectory = $path === false ? '' : dirname($path);
-    $directoryMatches = DIRECTORY_SEPARATOR === '\\'
-        ? strcasecmp($resolvedDirectory, $directory) === 0
-        : strcmp($resolvedDirectory, $directory) === 0;
-    if ($path === false || !$directoryMatches) {
-        return null;
+
+    $projectRoot = dirname(__DIR__);
+    $anyStorageAvailable = false;
+    foreach (profile_photo_directory_candidates() as $candidate) {
+        $availableDirectory = profile_photo_directory_prepare($candidate, false, false, $projectRoot);
+        if ($availableDirectory === null) {
+            continue;
+        }
+        $anyStorageAvailable = true;
+        $directory = @realpath($availableDirectory);
+        if ($directory === false) {
+            continue;
+        }
+        $path = @realpath($directory . DIRECTORY_SEPARATOR . $fileName);
+        $resolvedDirectory = $path === false ? '' : dirname($path);
+        $directoryMatches = DIRECTORY_SEPARATOR === '\\'
+            ? strcasecmp($resolvedDirectory, $directory) === 0
+            : strcmp($resolvedDirectory, $directory) === 0;
+        if ($path !== false && $directoryMatches) {
+            if ($requireWritable && profile_photo_directory_prepare($availableDirectory, true, false, $projectRoot) === null) {
+                throw new DomainException('Photo storage is not writable. Contact the site administrator.');
+            }
+            return $path;
+        }
     }
-    return $path;
+
+    if (!$anyStorageAvailable) {
+        profile_photo_directory($requireWritable);
+    }
+    return null;
 }
 
 function permanently_delete_account(PDO $pdo, int $userId, string $currentPassword): bool
@@ -802,6 +983,19 @@ function delete_profile_photo(PDO $pdo, int $userId, int $photoId): bool
         return false;
     }
     return true;
+}
+
+function app_boolean_setting_enabled(PDO $pdo, string $settingKey): bool
+{
+    try {
+        $statement = $pdo->prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?');
+        $statement->execute([$settingKey]);
+        $value = $statement->fetchColumn();
+        return $value !== false && filter_var($value, FILTER_VALIDATE_BOOLEAN);
+    } catch (PDOException $exception) {
+        error_log('FreeMilaan could not read ' . $settingKey . ' setting: ' . $exception->getMessage());
+        return false;
+    }
 }
 
 function mobile_country_codes(): array

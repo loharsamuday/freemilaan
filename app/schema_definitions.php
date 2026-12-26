@@ -31,6 +31,8 @@ function app_default_settings(): array
         'schema_version' => ['value' => APP_SCHEMA_VERSION, 'type' => 'string'],
         'app_name' => ['value' => defined('APP_NAME') ? APP_NAME : 'FreeMilaan', 'type' => 'string'],
         'auto_schema_sync' => ['value' => '1', 'type' => 'boolean'],
+        'auto_approve_new_users' => ['value' => '0', 'type' => 'boolean'],
+        'auto_approve_photos' => ['value' => '0', 'type' => 'boolean'],
         'initialized_at' => ['value' => gmdate('Y-m-d H:i:s'), 'type' => 'datetime'],
     ];
 }

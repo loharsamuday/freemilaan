@@ -23,6 +23,7 @@ if ($user) {
 $message = take_flash();
 
 if (in_array($page, ['dashboard', 'profile', 'view-profile', 'saved', 'preferences', 'matches', 'settings', 'blocked', 'search', 'interests', 'messages', 'admin', 'db-manager', 'deploy'], true)) {
+    header('Cache-Control: private, no-store');
     if (in_array($page, ['db-manager', 'deploy'], true)) {
         $user = require_admin();
     } elseif ($page === 'admin') {
